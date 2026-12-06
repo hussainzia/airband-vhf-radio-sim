@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Airband: VHF ATC Radio Simulator</title>
+  <meta name="description" content="Fly an IFR departure using only the VHF radio: ATIS, clearance, taxi, takeoff and handoffs, with line-of-sight propagation, 8.33 kHz channels and blocked transmissions.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">AIRBAND</span>
+      <span class="tagline">VHF ATC radio simulator</span>
+    </div>
+    <div class="topbar-right">
+      <div class="clock" title="Simulated UTC time"><span id="utc">--:--:--</span> Z</div>
+      <div class="warp" role="group" aria-label="Simulation speed">
+        <span class="label">SIM SPEED</span>
+        <button data-warp="1" class="on">×1</button>
+        <button data-warp="4">×4</button>
+        <button data-warp="8">×8</button>
+      </div>
+      <button id="soundBtn" class="ghost" title="Mute or unmute sound">🔊 Sound</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="scope">
+      <canvas id="map" aria-label="Map of your aircraft, the airport and radio coverage"></canvas>
+      <div class="strip" id="strip">
+        <div><span>CALLSIGN</span><b id="sCallsign">N347KL</b></div>
+        <div><span>SQUAWK</span><b id="sSquawk">----</b></div>
+        <div><span>ALT</span><b id="sAlt">0</b></div>
+        <div><span>GS</span><b id="sGs">0</b></div>
+        <div><span>HDG</span><b id="sHdg">180</b></div>
+        <div><span>V/S</span><b id="sVs">0</b></div>
+        <div><span>PHASE</span><b id="sPhase">PARKED</b></div>
+      </div>
+      <div class="legend">
+        <div><i class="ring k"></i>Kestrel tower: radio range at your altitude</div>
+        <div><i class="ring r"></i>Departure radar</div>
+        <div><i class="ring h"></i>Harbor Center</div>
+        <div class="hint">Scroll to zoom · double-click to reset</div>
+      </div>
+      <div class="cards">
+        <div class="card" id="objectivesCard">
+          <h3>Flight objectives</h3>
+          <ul id="objectives"></ul>
+          <div class="mistakes" id="mistakes">No mistakes yet</div>
+        </div>
+        <div class="card freqcard">
+          <h3>Kestrel Intl: communications</h3>
+          <table id="freqs"></table>
+          <p class="small">Click a frequency to put it in STBY. Dot: <b class="dot on"></b> in range, <b class="dot"></b> out of range.</p>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="radio" aria-label="COM1 radio">
+        <div class="bezel">
+          <div class="lcd">
+            <div class="lcd-row top">
+              <span class="tag">COM1</span>
+              <span class="ann" id="annRx">RX</span>
+              <span class="ann tx" id="annTx">TX</span>
+              <span class="ann" id="annMode">8.33</span>
+              <span class="ann" id="annSq">SQ</span>
+            </div>
+            <div class="lcd-row act">
+              <span class="tag">ACT</span>
+              <span class="freq big" id="actFreq">127.855</span>
+            </div>
+            <div class="lcd-row stby">
+              <span class="tag">STBY</span>
+              <span class="freq" id="stbyFreq">121.730</span>
+              <span class="station" id="actName">KESTREL ATIS</span>
+            </div>
+            <div class="meter">
+              <div class="bars" id="bars"></div>
+              <span class="rb" id="rb">R0</span>
+            </div>
+          </div>
+          <div class="controls">
+            <button class="flip" id="flipBtn" title="Swap active and standby (X)">⇄</button>
+            <div class="knob" id="knob" title="Tune STBY: outer ring = MHz, inner knob = kHz. Scroll, or click the left/right side.">
+              <div class="outer"></div>
+              <div class="inner"></div>
+            </div>
+            <div class="knob-help">
+              <button data-step="mhz:-1">MHz −</button><button data-step="mhz:1">MHz +</button>
+              <button data-step="khz:-1">kHz −</button><button data-step="khz:1">kHz +</button>
+            </div>
+          </div>
+          <div class="controls row2">
+            <label class="slider">VOL <input type="range" id="vol" min="0" max="1" step="0.05" value="0.8"></label>
+            <button id="sqBtn" class="toggle" title="Squelch: when open you hear the background hiss">SQ</button>
+            <button id="modeBtn" class="toggle on" title="Channel spacing">8.33</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="coach">
+        <div class="coach-head"><span class="pill">NEXT</span><span id="taskText">Power on the avionics to begin.</span></div>
+        <div class="coach-actions">
+          <button id="suggestBtn" class="ghost">Suggest the call</button>
+          <button id="loadFreqBtn" class="ghost">Load the frequency into STBY</button>
+        </div>
+        <textarea id="callText" rows="3" spellcheck="false" placeholder="Type your call, e.g. “Kestrel Ground, N347KL, at the apron, request taxi.”"></textarea>
+        <button id="pttBtn" class="ptt"><span class="ptt-fill" id="pttFill"></span><span class="ptt-label">TRANSMIT</span><kbd>Ctrl ↵</kbd></button>
+      </section>
+
+      <section class="log">
+        <h3>Radio log <span class="small">(what you hear on COM1)</span></h3>
+        <ol id="log"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <div class="overlay" id="powerOverlay">
+    <div class="dialog">
+      <div class="logo big">AIRBAND</div>
+      <p class="lead">You are the pilot of Cessna <b>N347KL</b> at Kestrel International. Your flight to Harbor City is IFR, so every step needs the radio.</p>
+      <ol class="steps">
+        <li>Listen to the <b>ATIS</b> (already tuned) for the weather and its information letter.</li>
+        <li>Get your IFR <b>clearance</b> from Delivery and read it back.</li>
+        <li><b>Taxi</b> with Ground, take off with <b>Tower</b>, climb with <b>Departure</b>.</li>
+        <li>Reach <b>Harbor Center</b>: it is 100 nm away, so you'll only hear it once you're high enough.</li>
+      </ol>
+      <p class="small">Type your calls in standard phraseology, or press <b>Suggest the call</b>. Don't transmit while someone else is talking. Voices use your browser's speech synthesis; headphones recommended.</p>
+      <button id="powerBtn" class="power">⏻ Power on avionics</button>
+      <p class="small dim">Fictional airport, airspace and frequencies. A learning toy, not training for real-world flight.</p>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="debrief">
+    <div class="dialog">
+      <h2>Flight complete</h2>
+      <p id="debriefSummary"></p>
+      <ul id="debriefObjectives" class="checklist"></ul>
+      <div id="debriefMistakes"></div>
+      <div class="dialog-actions">
+        <button id="againBtn" class="power">Fly again (new weather)</button>
+        <button id="closeDebrief" class="ghost">Keep cruising</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "airband",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VHF airband ATC radio communication simulator",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8080"
+  },
+  "license": "MIT"
+}
