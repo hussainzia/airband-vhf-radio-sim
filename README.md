@@ -2,6 +2,8 @@
 
 Fly an IFR departure using nothing but the VHF radio. You're the pilot of Cessna **N347KL** at Kestrel International: copy the ATIS, get your clearance, taxi, take off, and get handed from controller to controller until Harbor Center picks you up 100 nm away.
 
+**▶ Play it in your browser: https://hussainzia.github.io/airband-vhf-radio-sim/**
+
 ![Climbing out at 8,000 ft, inside Harbor Center's radio range](docs/climb.png)
 
 It runs in the browser with no build step, no dependencies and no server.
