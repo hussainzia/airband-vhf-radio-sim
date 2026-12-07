@@ -256,7 +256,11 @@ export class World {
     text = String(text).trim();
     if (!text || this.transmitting) return null;
     const key = carrierKey(this.radio.active);
-    const overlapping = this.txs.filter(x => x.key === key && !x.done);
+    // You only "step on" transmissions you could have heard. A station beyond your
+    // radio horizon can be on the same frequency without you ever knowing.
+    const me = this.antenna();
+    const overlapping = this.txs.filter(x => x.key === key && !x.done
+      && link(x.pos, me, x.txW, x.channel / 1000).rb >= 1);
     const tx = this._startTx({
       speaker: 'you', who: this.callsign, text, channel: this.radio.active,
       pos: this.antenna(), txW: AIRCRAFT_TX_WATTS,
@@ -394,10 +398,13 @@ export class World {
     if (top && prev !== top.tx) {
       top.tx.heard = true;
       const elapsed = (this.t - top.tx.start) / (top.tx.end - top.tx.start);
-      this._log({
-        kind: top.tx.speaker, who: top.tx.who, channel: top.tx.channel,
-        text: garble(top.tx.text, top.rb, this.rng), rb: top.rb,
-      });
+      if (!top.tx.logged) { // re-tuning to a transmission already heard must not log it twice
+        top.tx.logged = true;
+        this._log({
+          kind: top.tx.speaker, who: top.tx.who, channel: top.tx.channel,
+          text: garble(top.tx.text, top.rb, this.rng), rb: top.rb,
+        });
+      }
       this.emit('rx-start', top.tx, top.rb, elapsed);
     }
   }

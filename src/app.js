@@ -154,10 +154,17 @@ world.on('mistake', () => {
 world.on('complete', summary => {
   const mins = Math.floor(summary.simSeconds / 60);
   $('debriefSummary').textContent = `Handed off to Harbor Center at 8,000 ft, ${mins} simulated minutes after power-on, with ${summary.mistakes.length} radio mistake${summary.mistakes.length === 1 ? '' : 's'}.`;
-  $('debriefObjectives').innerHTML = summary.objectives.map(o => `<li class="${o.done ? 'done' : ''}">${o.label}</li>`).join('');
-  $('debriefMistakes').innerHTML = summary.mistakes.length
-    ? `<h3>To work on</h3><ul>${[...new Set(summary.mistakes.map(m => m.text))].map(t => `<li>${t}</li>`).join('')}</ul>`
-    : '<p>Clean radio work. Controllers love you.</p>';
+  // Built with textContent, never innerHTML, so no text can turn into markup.
+  const el = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+  $('debriefObjectives').replaceChildren(...summary.objectives.map(o => el('li', o.label, o.done ? 'done' : '')));
+  const toWorkOn = [...new Set(summary.mistakes.map(m => m.text))];
+  if (toWorkOn.length) {
+    const ul = document.createElement('ul');
+    ul.replaceChildren(...toWorkOn.map(t => el('li', t)));
+    $('debriefMistakes').replaceChildren(el('h3', 'To work on'), ul);
+  } else {
+    $('debriefMistakes').replaceChildren(el('p', 'Clean radio work. Controllers love you.'));
+  }
   setTimeout(() => $('debrief').classList.remove('hidden'), 1200);
 });
 $('againBtn').onclick = () => { location.search = ''; };
@@ -218,7 +225,7 @@ function render(dt) {
   }
   $('suggestBtn').disabled = !task.call;
   $('loadFreqBtn').disabled = !task.freq || task.freq === r.active;
-  $('loadFreqBtn').textContent = task.freq ? `Load ${displayFreq(task.freq)} into STBY` : 'Load the frequency into STBY';
+  setText('loadFreqBtn', task.freq ? `Load ${displayFreq(task.freq)} into STBY` : 'Load the frequency into STBY');
 
   $('pttBtn').classList.toggle('live', !!tx);
   $('pttFill').style.width = tx ? `${Math.min(100, (world.t - tx.start) / (tx.end - tx.start) * 100)}%` : '0';

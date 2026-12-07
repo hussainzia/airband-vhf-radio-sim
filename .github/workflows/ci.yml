@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# CI only reads the code; give the workflow token no write access.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest

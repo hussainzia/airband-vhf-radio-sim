@@ -97,3 +97,30 @@ test('transmitting over someone is blocked', () => {
   const tx = w.transmit('Kestrel ATIS, N347KL, radio check');
   assert.ok(tx.blocked);
 });
+
+test('a station you cannot hear does not block you', () => {
+  const w = new World({ seed: 4 });
+  w.tune(132605); // Harbor Center: far beyond the horizon while you are on the ground
+  let tx = null;
+  for (let i = 0; i < 20000 && !tx; i++) {
+    w.update(0.1);
+    if (w.txs.some(x => !x.done && x.channel === 132605)) tx = w.transmit('Harbor Center, N347KL, radio check');
+  }
+  assert.ok(tx, 'Center chatter never happened');
+  assert.equal(tx.blocked, false);
+  for (let i = 0; i < 100; i++) w.update(0.1);
+  assert.deepEqual(w.mistakes, []);
+});
+
+test('tuning away and back does not log the same transmission twice', () => {
+  const w = new World({ seed: 7 });
+  const logs = [];
+  w.on('log', e => logs.push(e.text));
+  w.update(0.1);
+  w.update(0.1);
+  w.tune(121900);
+  w.update(0.1);
+  w.tune(127855);
+  w.update(0.1);
+  assert.equal(logs.filter(t => t.startsWith('Kestrel International')).length, 1);
+});
